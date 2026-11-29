@@ -1,5 +1,5 @@
 /* App-shell offline support only. Never cache Supabase/Auth/API responses. */
-const CACHE = 'next-level-shell-v20';
+const CACHE = 'next-level-shell-v21';
 const SHELL = ['./', './index.html', './manifest.json', './supabase-config.js', './theme.js', './sw-register.js', './supabase-init.js', './vendor/supabase.js', './handlers.js', './app.js', './exguide.js', './gate.js', './tailwind.css', './vendor/chart.umd.js', './vendor/confetti.js', './vendor/jspdf.umd.min.js', './vendor/nacl-fast.min.js', './my_icon.png', './icon-32.png', './icon-180.png', './icon-192.png', './icon-512.png', './eat.jpg', './fitness-hero-banner.jpg', './fuel-meal-banner.jpg'];
 const SHELL_PATHS = new Set(SHELL.filter(p => p !== './').map(p => new URL(p, self.location.href).pathname));
 self.addEventListener('install', event => {
