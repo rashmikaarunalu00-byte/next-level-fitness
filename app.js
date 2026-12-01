@@ -1013,9 +1013,25 @@ async function loadAdminDashboard(){
   const {data:summary,error:se}=await supabaseClient.rpc('admin_fitness_summary');if(se)throw se;
   status.textContent='Admin access verified by Supabase. User profile details are minimized; workout records are not exposed here.';
   const x=summary||{};stats.innerHTML=[['Total accounts',Number(x.total_users||0)],['Profiles',Number(x.profiles||0)],['Accounts with fitness data',Number(x.active_fitness_users||0)],['Updated in 7 days',Number(x.recent_updates||0)]].map(([k,v])=>`<div class="card"><div class="lbl">${k}</div><div class="big">${v}</div></div>`).join('');
-  const {data:list,error:le}=await supabaseClient.rpc('admin_recent_profiles',{p_limit:10});if(le)throw le;
-  users.innerHTML='<div class="card"><b>Recent profiles (limited fields)</b><div class="text-xs mt-1 mb-3" style="color:var(--mut)">Name, created date and last update only.</div>'+(Array.isArray(list)&&list.length?list.map(u=>`<div class="flex justify-between gap-3 py-2" style="border-top:1px solid var(--bd)"><span>${escText(u.full_name||'Athlete')}</span><span class="text-xs" style="color:var(--mut)">${escText(String(u.updated_at||u.created_at||'').slice(0,10))}</span></div>`).join(''):'<p class="text-sm mt-2">No profiles returned.</p>')+'</div>';
+  await renderAdminUsers();
  }catch(e){console.error('Admin dashboard:',e);status.textContent='Admin functions are not installed or access could not be verified. Apply supabase/schema.sql and sign in again.'}
+}
+async function renderAdminUsers(){
+ const box=$('#adminUsers');
+ const {data:list,error}=await supabaseClient.rpc('admin_list_users',{p_limit:100});
+ if(error){console.error('Admin user list:',error);box.innerHTML='<div class="card text-sm">User list is not available. Run supabase/admin-delete-user.sql in the Supabase SQL Editor, then tap Refresh.</div>';return}
+ const rows=(Array.isArray(list)?list:[]).map(u=>{const name=u.full_name||'Athlete';
+  const action=u.is_admin?'<span class="text-xs" style="color:var(--mut)">Admin</span>':`<button type="button" class="btn danger-btn" data-id="${escText(u.id)}" data-who="${escText(u.email||name)}" data-onclick="adminDeleteUser(this)">Delete</button>`;
+  return `<div class="flex justify-between items-center gap-3 py-2" style="border-top:1px solid var(--bd)"><div style="min-width:0;overflow-wrap:anywhere"><div>${escText(name)}</div><div class="text-xs" style="color:var(--mut)">${escText(u.email||'No email')} · ${escText(String(u.created_at||'').slice(0,10))}</div></div>${action}</div>`}).join('');
+ box.innerHTML='<div class="card"><b>Users</b><div class="text-xs mt-1 mb-3" style="color:var(--mut)">Newest 100 accounts. Deleting is permanent.</div>'+(rows||'<p class="text-sm mt-2">No users returned.</p>')+'</div>';
+}
+async function adminDeleteUser(btn){
+ const id=btn.dataset.id,who=btn.dataset.who;
+ const typed=await uiDialog({title:'Delete this user?',message:'This permanently deletes the account '+who+' and its synced data. It cannot be undone.\n\nType DELETE to confirm.',input:true,placeholder:'DELETE',okText:'Delete user',danger:true,validate:v=>v.trim()==='DELETE'});
+ if(typed===null)return;
+ btn.disabled=true;btn.textContent='Deleting…';
+ try{const {error}=await supabaseClient.rpc('admin_delete_user',{p_user_id:id});if(error)throw error;toast('User deleted');await loadAdminDashboard()}
+ catch(e){console.error('Admin delete:',e);btn.disabled=false;btn.textContent='Delete';toast('Could not delete this user')}
 }
 function escText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
